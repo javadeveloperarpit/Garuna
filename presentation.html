@@ -1,0 +1,876 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>UAV-7LSP | Presentation Console</title>
+
+    <style>
+        /* Base styles */
+
+        :root {
+            color-scheme: dark;
+        }
+
+        body {
+            margin: 0;
+            background: #0c1524;
+            color: #e9eff9;
+            font: 15px system-ui;
+        }
+
+        main {
+            max-width: 1240px;
+            margin: auto;
+            padding: 28px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 32px;
+        }
+
+        h2 {
+            font-size: 19px;
+        }
+
+        p,
+        small {
+            color: #a9b8ce;
+        }
+
+        header {
+            padding-bottom: 18px;
+            border-bottom: 1px solid #334155;
+        }
+
+        footer {
+            margin-top: 24px;
+            color: #a9b8ce;
+            font-size: 13px;
+        }
+
+        /* Controls */
+
+        .actions {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            margin: 20px 0;
+        }
+
+        button,
+        input {
+            font: inherit;
+        }
+
+        button {
+            padding: 10px 14px;
+            background: #20354f;
+            color: #f1f5f9;
+            border: 1px solid #405775;
+            border-radius: 7px;
+            cursor: pointer;
+        }
+
+        button.primary {
+            background: #185a9d;
+            border-color: #5598dd;
+        }
+
+        button:disabled {
+            opacity: 0.45;
+            cursor: default;
+        }
+
+        label {
+            display: block;
+            margin: 12px 0;
+        }
+
+        /* Statistics */
+
+        .stats {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(145px, 1fr));
+            gap: 10px;
+        }
+
+        .stat,
+        article,
+        details {
+            padding: 14px;
+            background: #142236;
+            border: 1px solid #31455d;
+            border-radius: 9px;
+        }
+
+        .stat strong {
+            display: block;
+            margin-top: 6px;
+            font-size: 25px;
+        }
+
+        /* Experiment cards */
+
+        .grid {
+            display: grid;
+            grid-template-columns:
+                repeat(auto-fit, minmax(230px, 1fr));
+            gap: 10px;
+        }
+
+        article h3 {
+            margin: 8px 0;
+            font-size: 16px;
+        }
+
+        article button {
+            margin-top: 12px;
+        }
+
+        article small {
+            display: block;
+        }
+
+        /* Status indicators */
+
+        .pass {
+            color: #70e2b0;
+        }
+
+        .bad {
+            color: #ff9b9b;
+        }
+
+        .pending {
+            color: #ffd391;
+        }
+
+        /* Result details */
+
+        details {
+            margin: 10px 0;
+        }
+
+        summary {
+            cursor: pointer;
+        }
+
+        pre {
+            max-height: 350px;
+            overflow: auto;
+            font-size: 12px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+
+        /* Progress bar */
+
+        .bar {
+            height: 6px;
+            overflow: hidden;
+            background: #334155;
+            border-radius: 4px;
+        }
+
+        .bar span {
+            display: block;
+            height: 100%;
+            background: #58a6e7;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+        <header>
+            <small>
+                UAV-7LSP / VERSION 4 / AUTHORIZED LAB
+            </small>
+
+            <h1>Security Presentation Console</h1>
+
+            <p id="target">
+                Connecting to local controller…
+            </p>
+
+            <p>
+                Two physical laptops · Local controlled relay ·
+                Real TCP and cryptographic operations
+            </p>
+        </header>
+
+        <section class="actions" aria-label="Experiment controls">
+            <button id="all" class="primary" type="button">
+                Run all 13 scenarios
+            </button>
+
+            <button id="normal" type="button">
+                Normal communication
+            </button>
+
+            <button id="export" type="button">
+                Export research evidence
+            </button>
+        </section>
+
+        <section class="stats" aria-label="Experiment statistics">
+            <div class="stat">
+                <small>Executed</small>
+                <strong id="executed">0</strong>
+            </div>
+
+            <div class="stat">
+                <small>Locally verified</small>
+                <strong id="local">0</strong>
+            </div>
+
+            <div class="stat">
+                <small>Receiver evidence confirmed</small>
+                <strong id="confirmed">0</strong>
+            </div>
+
+            <div class="stat">
+                <small>Pending receiver evidence</small>
+                <strong id="pending">0</strong>
+            </div>
+        </section>
+
+        <p id="status" role="status">Ready</p>
+
+        <div class="bar">
+            <span id="progress" style="width: 0%"></span>
+        </div>
+
+        <section aria-labelledby="experiments-heading">
+            <h2 id="experiments-heading">Experiments</h2>
+
+            <div class="grid" id="cases"></div>
+        </section>
+
+        <section aria-labelledby="receiver-heading">
+            <h2 id="receiver-heading">
+                Independent Receiver Evidence
+            </h2>
+
+            <p>
+                On UAV002, open its dashboard and export all
+                receiver evidence. Import that JSON here once
+                after the run.
+            </p>
+
+            <p>
+                Receiver-side rejections are not counted as
+                confirmed until the matching case evidence
+                is imported.
+            </p>
+
+            <label for="import">
+                Import UAV002 evidence
+
+                <input
+                    type="file"
+                    id="import"
+                    accept=".json,application/json"
+                >
+            </label>
+
+            <p id="importStatus" role="status"></p>
+        </section>
+
+        <section aria-labelledby="results-heading">
+            <h2 id="results-heading">Detailed Results</h2>
+
+            <div id="results"></div>
+        </section>
+
+        <footer>
+            Use only on your own authorized isolated network.
+            L4 is a trusted-endpoint invalid-input fault test,
+            not an external compromise. The relay is explicitly
+            routed and cannot prove general network security.
+            No formal proof or actual flight certification.
+        </footer>
+    </main>
+
+    <script>
+        const REFRESH_INTERVAL = 750;
+
+        const elements = {
+            target: document.getElementById('target'),
+            all: document.getElementById('all'),
+            normal: document.getElementById('normal'),
+            export: document.getElementById('export'),
+            executed: document.getElementById('executed'),
+            local: document.getElementById('local'),
+            confirmed: document.getElementById('confirmed'),
+            pending: document.getElementById('pending'),
+            status: document.getElementById('status'),
+            progress: document.getElementById('progress'),
+            cases: document.getElementById('cases'),
+            import: document.getElementById('import'),
+            importStatus: document.getElementById('importStatus'),
+            results: document.getElementById('results')
+        };
+
+        let model;
+        let receiverEvidence = null;
+        let importMessage = '';
+        let lastRender = '';
+
+        // DOM utilities
+
+        function createElement(tagName, text, className) {
+            const element = document.createElement(tagName);
+
+            element.textContent = text;
+
+            if (className) {
+                element.className = className;
+            }
+
+            return element;
+        }
+
+        // Evidence grouping
+
+        function groupEvents(events) {
+            const groups = [];
+
+            let currentGroup;
+
+            for (const event of events) {
+                if (
+                    event.status === 'CONNECT' ||
+                    !currentGroup
+                ) {
+                    currentGroup = [];
+
+                    groups.push(currentGroup);
+                }
+
+                currentGroup.push(event);
+            }
+
+            return groups;
+        }
+
+        function getMatchingEvidence(result) {
+            if (!receiverEvidence) {
+                return [];
+            }
+
+            const groups = groupEvents(
+                receiverEvidence.events
+            );
+
+            return groups.filter(events => {
+                return events.some(event => {
+                    return (
+                        event.status === 'CASE' &&
+                        event.message === result.token
+                    );
+                });
+            });
+        }
+
+        // Result verification
+
+        function getVerdict(result) {
+            const matchingGroups = getMatchingEvidence(result);
+
+            if (!matchingGroups.length) {
+                return result.status;
+            }
+
+            const events = matchingGroups.flat();
+
+            const rejected = events.some(event => {
+                return (
+                    event.layer === result.layer &&
+                    event.status === 'REJECT'
+                );
+            });
+
+            const completed = events.filter(event => {
+                return event.status === 'COMPLETE';
+            }).length;
+
+            const delivered = events.filter(event => {
+                return event.status === 'DELIVERED';
+            }).length;
+
+            if (
+                result.status === 'FAIL' ||
+                result.status === 'ERROR' ||
+                result.status === 'RUNNING'
+            ) {
+                return result.status;
+            }
+
+            if (!result.layer) {
+                const validExchange =
+                    result.status === 'LOCAL PASS' &&
+                    completed === result.rounds &&
+                    delivered === result.rounds * 2;
+
+                return validExchange
+                    ? 'CONFIRMED PASS'
+                    : 'EVIDENCE MISMATCH';
+            }
+
+            if (result.side === 'A') {
+                return result.status === 'LOCAL PASS'
+                    ? 'CONFIRMED PASS'
+                    : result.status;
+            }
+
+            return rejected
+                ? 'CONFIRMED PASS'
+                : 'EVIDENCE MISMATCH';
+        }
+
+        function getStatusClass(status) {
+            if (status.includes('PASS')) {
+                return 'pass';
+            }
+
+            if (
+                status.includes('FAIL') ||
+                status.includes('ERROR') ||
+                status.includes('MISMATCH')
+            ) {
+                return 'bad';
+            }
+
+            return 'pending';
+        }
+
+        // Experiment execution
+
+        async function startExperiments(ids) {
+            if (!model || model.state.running) {
+                return;
+            }
+
+            receiverEvidence = null;
+            importMessage = '';
+
+            elements.status.textContent = 'Starting…';
+
+            try {
+                const response = await fetch('/run', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'x-lab-token': model.nonce
+                    },
+                    body: JSON.stringify({ ids })
+                });
+
+                if (!response.ok) {
+                    const data = await response.json();
+
+                    throw new Error(data.error);
+                }
+
+                await refresh();
+            } catch (error) {
+                elements.status.textContent = error.message;
+            }
+        }
+
+        // Statistics rendering
+
+        function renderStatistics(cases, results) {
+            const finished = results.filter(result => {
+                return result.status !== 'RUNNING';
+            });
+
+            const locallyVerified = finished.filter(result => {
+                return result.status === 'LOCAL PASS';
+            }).length;
+
+            const confirmed = finished.filter(result => {
+                return getVerdict(result) === 'CONFIRMED PASS';
+            }).length;
+
+            const pending = finished.filter(result => {
+                return (
+                    getVerdict(result) ===
+                    'RECEIVER EVIDENCE NEEDED'
+                );
+            }).length;
+
+            elements.executed.textContent =
+                `${finished.length}/${cases.length}`;
+
+            elements.local.textContent = locallyVerified;
+            elements.confirmed.textContent = confirmed;
+            elements.pending.textContent = pending;
+
+            const progress =
+                (finished.length / cases.length) * 100;
+
+            elements.progress.style.width = `${progress}%`;
+        }
+
+        function renderStatus(state) {
+            if (state.error) {
+                elements.status.textContent = state.error;
+
+                return;
+            }
+
+            if (state.running) {
+                const currentExperiment =
+                    state.results.at(-1)?.title || 'setup';
+
+                elements.status.textContent =
+                    `Running ${currentExperiment}…`;
+
+                return;
+            }
+
+            if (state.runId) {
+                elements.status.textContent =
+                    'Run complete. Import receiver evidence for independent confirmation.';
+
+                return;
+            }
+
+            elements.status.textContent =
+                'Ready — start receiver first.';
+        }
+
+        // Experiment cards
+
+        function renderExperiments(cases, state) {
+            elements.cases.replaceChildren();
+
+            for (const experiment of cases) {
+                const result = state.results.find(result => {
+                    return result.id === experiment.id;
+                });
+
+                const status = result
+                    ? getVerdict(result)
+                    : 'NOT RUN';
+
+                const description = experiment.layer
+                    ? `Expected rejection • L${experiment.layer} • ${experiment.side}`
+                    : 'Expected authenticated exchange';
+
+                const article = createElement('article', '');
+
+                article.append(
+                    createElement(
+                        'small',
+                        description
+                    ),
+
+                    createElement(
+                        'h3',
+                        experiment.title
+                    ),
+
+                    createElement(
+                        'strong',
+                        status,
+                        getStatusClass(status)
+                    )
+                );
+
+                const button = createElement(
+                    'button',
+                    'Run this test'
+                );
+
+                button.type = 'button';
+                button.disabled = state.running;
+
+                button.addEventListener('click', () => {
+                    startExperiments([experiment.id]);
+                });
+
+                article.append(button);
+
+                elements.cases.append(article);
+            }
+        }
+
+        // Detailed evidence
+
+        function renderEvidenceSection(container, title, events) {
+            const content = events.length
+                ? events.map(event => {
+                    return JSON.stringify(event);
+                }).join('\n')
+                : 'No evidence';
+
+            container.append(
+                createElement('h3', title),
+                createElement('pre', content)
+            );
+        }
+
+        function renderResults(results) {
+            const openDetails = new Set(
+                [...elements.results.querySelectorAll('details[open]')]
+                    .map(element => element.dataset.id)
+            );
+
+            elements.results.replaceChildren();
+
+            for (const result of results) {
+                const verdict = getVerdict(result);
+
+                const details = createElement('details', '');
+
+                details.dataset.id = result.id;
+                details.open = openDetails.has(result.id);
+
+                details.append(
+                    createElement(
+                        'summary',
+                        `${result.title} — ${verdict}`,
+                        getStatusClass(verdict)
+                    )
+                );
+
+                const metadata = [
+                    `Case: ${result.token}`,
+                    `exit: ${result.exitCode ?? 'pending'}`,
+                    `relay DATA frames: ${result.observedData ?? 0}`,
+                    `relay fault observed: ${result.injected ?? false}`
+                ].join(' | ');
+
+                details.append(
+                    createElement('p', metadata)
+                );
+
+                if (result.error) {
+                    details.append(
+                        createElement(
+                            'p',
+                            result.error,
+                            'bad'
+                        )
+                    );
+                }
+
+                const evidenceSections = [
+                    [
+                        'Sender evidence',
+                        result.sender
+                    ],
+                    [
+                        'Relay evidence',
+                        result.relay
+                    ],
+                    [
+                        'Imported receiver evidence',
+                        getMatchingEvidence(result).flat()
+                    ]
+                ];
+
+                for (const [title, events] of evidenceSections) {
+                    renderEvidenceSection(
+                        details,
+                        title,
+                        events
+                    );
+                }
+
+                elements.results.append(details);
+            }
+        }
+
+        // Dashboard rendering
+
+        function render() {
+            if (!model) {
+                return;
+            }
+
+            const { host, cases, state } = model;
+
+            const renderKey = JSON.stringify([
+                state,
+                importMessage
+            ]);
+
+            if (renderKey === lastRender) {
+                return;
+            }
+
+            lastRender = renderKey;
+
+            elements.target.textContent =
+                `UAV001 local console → UAV002 ${host}:5050`;
+
+            elements.all.disabled = state.running;
+            elements.normal.disabled = state.running;
+
+            elements.importStatus.textContent = importMessage;
+
+            renderStatistics(cases, state.results);
+            renderStatus(state);
+            renderExperiments(cases, state);
+            renderResults(state.results);
+        }
+
+        // Evidence import
+
+        async function importEvidence(event) {
+            try {
+                const file = event.target.files[0];
+
+                if (!file) {
+                    return;
+                }
+
+                const content = await file.text();
+
+                const data = JSON.parse(content);
+
+                if (
+                    data.role !== 'UAV002' ||
+                    !Array.isArray(data.events)
+                ) {
+                    throw new Error(
+                        'Select UAV002 dashboard JSON'
+                    );
+                }
+
+                receiverEvidence = data;
+
+                const matchedCases = model.state.results.filter(
+                    result => getMatchingEvidence(result).length
+                ).length;
+
+                importMessage =
+                    `Imported ${data.events.length} receiver events; ` +
+                    `matched ${matchedCases} current cases. ` +
+                    'Local file is manually transferred, not a signed audit report.';
+
+                lastRender = '';
+
+                render();
+            } catch (error) {
+                importMessage = error.message;
+
+                lastRender = '';
+
+                render();
+            }
+        }
+
+        // Evidence export
+
+        function exportEvidence() {
+            if (!model) {
+                return;
+            }
+
+            const report = {
+                ...model.state,
+
+                results: model.state.results.map(result => {
+                    return {
+                        ...result,
+                        combinedVerdict: getVerdict(result),
+                        receiver: getMatchingEvidence(result).flat()
+                    };
+                }),
+
+                receiverImported: Boolean(receiverEvidence)
+            };
+
+            const content = JSON.stringify(
+                report,
+                null,
+                2
+            );
+
+            const file = new Blob(
+                [content],
+                {
+                    type: 'application/json'
+                }
+            );
+
+            const downloadUrl = URL.createObjectURL(file);
+
+            const link = document.createElement('a');
+
+            const runId = model.state.runId || 'empty';
+
+            link.href = downloadUrl;
+            link.download = `uav-research-${runId}.json`;
+
+            link.click();
+
+            URL.revokeObjectURL(downloadUrl);
+        }
+
+        // State polling
+
+        async function refresh() {
+            try {
+                const response = await fetch('/state', {
+                    cache: 'no-store'
+                });
+
+                model = await response.json();
+
+                render();
+            } catch {
+                elements.status.textContent =
+                    'Local controller unavailable';
+            }
+        }
+
+        // Event handlers
+
+        elements.all.addEventListener('click', () => {
+            if (!model) {
+                return;
+            }
+
+            const ids = model.cases.map(
+                experiment => experiment.id
+            );
+
+            startExperiments(ids);
+        });
+
+        elements.normal.addEventListener('click', () => {
+            startExperiments(['direct']);
+        });
+
+        elements.import.addEventListener(
+            'change',
+            importEvidence
+        );
+
+        elements.export.addEventListener(
+            'click',
+            exportEvidence
+        );
+
+        // Initialization
+
+        refresh();
+
+        setInterval(refresh, REFRESH_INTERVAL);
+    </script>
+
+</body>
+
+</html>

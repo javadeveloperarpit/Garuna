@@ -1,0 +1,16 @@
+{
+    "name": "uav-7lsp-flight-lab",
+    "version": "5.0.0",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=20"
+    },
+    "scripts": {
+        "test": "node test.mjs && node flight-test.mjs",
+        "flight-test": "node flight-test.mjs",
+        "presentation": "node presentation.mjs",
+        "live-security": "node live-security.mjs",
+        "live-security-test": "node live-security-tests.mjs"
+    }
+}

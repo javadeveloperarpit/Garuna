@@ -1,0 +1,1370 @@
+<!DOCTYPE html>
+<html lang="en">
+
+    <head>
+        <meta charset="utf-8">
+        <meta content="width=device-width,initial-scale=1" name="viewport">
+        <title>UAV-7LSP // Flight Operations</title>
+        <style>
+            /* Base styles */
+            * {
+                box-sizing: border-box;
+            }
+
+            body {
+                margin: 0;
+                background: #08121d;
+                color: #dce8f2;
+                font: 14px system-ui,sans-serif;
+            }
+
+            button, a {
+                font: inherit;
+                color: inherit;
+            }
+
+            button {
+                cursor: pointer;
+                border: 1px solid #30485a;
+                background: #142738;
+                border-radius: 7px;
+                padding: 8px 13px;
+            }
+
+            button:hover, button.active {
+                border-color: #5fe7db;
+                color: #5fe7db;
+            }
+
+            /* Header */
+            header {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 15px 24px;
+                border-bottom: 1px solid #263b4a;
+                background: #0b1926;
+            }
+
+            h1 {
+                font-size: 20px;
+                margin: 0;
+                letter-spacing: 1.3px;
+            }
+
+            small, .muted {
+                color: #91a7b7;
+            }
+
+            #status {
+                font-weight: 700;
+                letter-spacing: 1px;
+                color: #ffbd78;
+            }
+
+            #status.secure {
+                color: #56e9b4;
+            }
+
+            /* Layout */
+            .layout {
+                display: grid;
+                grid-template-columns: minmax(0,1fr) 318px;
+                gap: 14px;
+                padding: 14px;
+                max-width: 1800px;
+                margin: auto;
+            }
+
+            .panel {
+                background: #101f2c;
+                border: 1px solid #2a4050;
+                border-radius: 10px;
+                overflow: hidden;
+            }
+
+            .bar {
+                padding: 10px 13px;
+                display: flex;
+                align-items: center;
+                justify-content: space-between;
+                gap: 10px;
+                border-bottom: 1px solid #2a4050;
+                flex-wrap: wrap;
+            }
+
+            .eyebrow {
+                font-size: 11px;
+                font-weight: 700;
+                letter-spacing: 1.8px;
+                color: #90a9bc;
+            }
+
+            /* Flight scene */
+            .scene {
+                position: relative;
+                background: #233949;
+            }
+
+            canvas {
+                width: 100%;
+                height: clamp(420px,65vh,850px);
+                display: block;
+            }
+
+            .hud {
+                position: absolute;
+                top: 14px;
+                left: 14px;
+                pointer-events: none;
+                background: #0b1a25dc;
+                border: 1px solid #395b6d;
+                padding: 10px 14px;
+                border-radius: 6px;
+            }
+
+            .hud b {
+                color: #5fe7db;
+                font-size: 19px;
+            }
+
+            .hud-right {
+                left: auto;
+                right: 14px;
+                text-align: right;
+            }
+
+            .bottomhud {
+                position: absolute;
+                bottom: 12px;
+                left: 12px;
+                right: 12px;
+                display: flex;
+                justify-content: space-between;
+                pointer-events: none;
+            }
+
+            .pill {
+                font-size: 11px;
+                background: #0b1a25e6;
+                border: 1px solid #395b6d;
+                border-radius: 5px;
+                padding: 6px 10px;
+                color: #b7d3e2;
+            }
+
+            /* Flight metrics */
+            .info {
+                display: grid;
+                grid-template-columns: repeat(4,1fr);
+                padding: 12px;
+                gap: 8px;
+            }
+
+            .metric {
+                background: #0b1926;
+                padding: 10px;
+                border-radius: 6px;
+                border: 1px solid #233847;
+            }
+
+            .metric b {
+                font-size: 20px;
+                display: block;
+                margin-top: 5px;
+                font-variant-numeric: tabular-nums;
+            }
+
+            .metric small {
+                font-size: 10px;
+                letter-spacing: 1px;
+            }
+
+            /* Sidebar */
+            .stack {
+                display: grid;
+                gap: 12px;
+                align-content: start;
+            }
+
+            .layers {
+                padding: 5px 12px;
+            }
+
+            .layer {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                gap: 8px;
+                padding: 10px 0;
+                border-bottom: 1px solid #263b4a;
+                font-size: 12px;
+            }
+
+            .layer:last-child {
+                border: 0;
+            }
+
+            .pass {
+                color: #59e5b2;
+            }
+
+            .reject {
+                color: #ff7e84;
+            }
+
+            .peer {
+                padding: 12px;
+                display: grid;
+                gap: 8px;
+            }
+
+            .peer div {
+                display: flex;
+                justify-content: space-between;
+            }
+
+            /* Pilot controls */
+            .controls {
+                padding: 12px;
+                display: flex;
+                gap: 7px;
+                flex-wrap: wrap;
+                align-items: center;
+            }
+
+            kbd {
+                font: 700 12px monospace;
+                border: 1px solid #577083;
+                border-bottom: 3px solid #577083;
+                border-radius: 5px;
+                background: #172c3d;
+                min-width: 25px;
+                display: inline-block;
+                text-align: center;
+                padding: 5px;
+                color: #fff;
+            }
+
+            /* Event logs */
+            #activity, #events {
+                max-height: 185px;
+                overflow: auto;
+                font: 11px ui-monospace,monospace;
+                line-height: 1.65;
+                padding: 12px;
+                white-space: pre-wrap;
+                overflow-wrap: anywhere;
+            }
+
+            .bottom {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+                margin-top: 12px;
+            }
+
+            .accent {
+                color: #5fe7db;
+            }
+
+            .gold {
+                color: #ffd085;
+            }
+
+            .warn {
+                font-size: 11px;
+                padding: 10px 14px;
+                color: #91a7b7;
+            }
+
+            .keygroup {
+                display: flex;
+                gap: 5px;
+                align-items: center;
+                font-size: 11px;
+                color: #abc0cc;
+            }
+
+            .controls button {
+                touch-action: none;
+                user-select: none;
+                padding: 7px 9px;
+            }
+
+            a {
+                color: #5fe7db;
+                text-decoration: none;
+            }
+
+            .recorddot {
+                display: inline-block;
+                width: 7px;
+                height: 7px;
+                border-radius: 50%;
+                background: #ff746f;
+                margin-right: 5px;
+            }
+
+            @media (max-width:850px) {
+                .layout {
+                    grid-template-columns: 1fr;
+                }
+
+                .bottom {
+                    grid-template-columns: 1fr;
+                }
+
+                .info {
+                    grid-template-columns: repeat(2,1fr);
+                }
+
+                header {
+                    padding: 12px;
+                }
+
+                h1 {
+                    font-size: 16px;
+                }
+            }
+
+            /* Display overrides */
+            .scene {
+                background: #638cae;
+            }
+
+            .pilotbar {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                flex-wrap: wrap;
+                padding: 11px 13px;
+                background: #0b1926;
+                border-top: 1px solid #263b4a;
+            }
+
+            .pilotbar b {
+                color: #5fe7db;
+            }
+
+            .pilotbar button {
+                border-color: #4e8f8c;
+                background: #123a40;
+            }
+
+            .pilotbar .problem {
+                color: #ffbd78;
+            }
+
+            .controls button.pressed {
+                color: #061620;
+                background: #5fe7db;
+                border-color: #5fe7db;
+            }
+
+            .scene canvas:focus {
+                outline: 2px solid #5fe7db;
+                outline-offset: -2px;
+            }
+
+            .scene:fullscreen canvas {
+                height: 100vh;
+            }
+
+            .scene:fullscreen {
+                width: 100vw;
+                height: 100vh;
+            }
+
+            .hud {
+                background: #07121bc9;
+            }
+
+            .pill {
+                backdrop-filter: blur(4px);
+            }
+
+            /* Minimap */
+            .map-panel[hidden] {
+                display: none;
+            }
+
+            .minimap-wrap {
+                padding: 12px;
+            }
+
+            .minimap-wrap canvas {
+                width: 100%;
+                height: auto;
+                aspect-ratio: 1;
+                display: block;
+                background: #0a1a21;
+                border: 1px solid #325361;
+                border-radius: 8px;
+            }
+
+            .map-tools {
+                display: flex;
+                gap: 6px;
+                margin-top: 8px;
+                align-items: center;
+            }
+
+            .map-tools button {
+                padding: 5px 9px;
+                font-size: 12px;
+            }
+
+            .map-stats {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+                margin: 10px 0;
+            }
+
+            .map-stats div {
+                padding: 8px;
+                background: #0b1926;
+                border-radius: 5px;
+            }
+
+            .map-stats b {
+                display: block;
+                font-size: 16px;
+                margin-top: 4px;
+            }
+
+            .map-legend {
+                font-size: 11px;
+                display: flex;
+                gap: 10px;
+                flex-wrap: wrap;
+            }
+
+            .map-toggle {
+                border-color: #4e8f8c;
+                color: #5fe7db;
+            }
+
+            .map-panel small {
+                font-size: 10px;
+            }
+
+            .map-tools button.active {
+                background: #123a40;
+            }
+        </style>
+    </head>
+
+    <body>
+        <header>
+            <div><small>UAV-7LSP / VIRTUAL OPERATIONS</small><h1>SKYLINK <span class="accent">FLIGHT SIM / 3D</span></h1></div>
+            <div style="text-align:right">
+                <div id="status">WAITING</div>
+                <small id="identity">Connecting to local process</small>
+            </div>
+        </header>
+        <main class="layout">
+            <section>
+                <div class="panel">
+                    <div class="bar">
+                        <span class="eyebrow">LIVE SHARED AIRSPACE / OPEN WORLD</span>
+                        <div>
+                            <button class="active" id="view">CHASE VIEW</button>
+                            <button id="map">TACTICAL VIEW</button>
+                            <button id="fpv">FPV</button>
+                            <button id="focus">FOCUS PEER</button>
+                            <button id="fullscreen">FULLSCREEN</button>
+                        </div>
+                    </div>
+                    <div class="scene">
+                        <canvas aria-label="3D-style virtual drone flying arena" id="scene" tabindex="0"></canvas>
+                        <div class="hud"><small>OWN DRONE ALTITUDE</small><br/><b id="alt">0.0 m</b><br/><small id="action">HOLD</small></div>
+                        <div class="hud hud-right"><small>LINK RTT</small><br/><b id="rtt">—</b><br/><small id="session">SESSION —</small></div>
+                        <div class="bottomhud"><span class="pill">VIRTUAL AIRSPACE • STREAMED WORLD</span><span class="pill" id="viewlabel">CHASE / OWN UAV</span></div>
+                    </div>
+                    <div class="pilotbar"><button id="pilot">ENABLE KEYBOARD / PILOT</button><b id="inputStatus">Click to activate controls</b><span class="muted" id="inputKeys">Keys: —</span><span class="muted" id="inputAck">Backend: —</span><span class="muted" id="renderStatus"></span></div>
+                    <div class="info">
+                        <div class="metric"><small>SPEED</small><b id="speed">0 m/s</b></div>
+                        <div class="metric"><small>HEADING</small><b id="yaw">0°</b></div>
+                        <div class="metric"><small>BATTERY</small><b id="battery">100%</b></div>
+                        <div class="metric"><small>PROTECTED RX / TX</small><b id="frames">0 / 0</b></div>
+                    </div>
+                    <div class="bar"><span class="eyebrow">PILOT CONTROLS</span><small>Click arena, then use keyboard • hold to move</small></div>
+                    <div class="controls"><span class="keygroup"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Move</span><span class="keygroup"><kbd>R</kbd><kbd>F</kbd> Up / Down</span><span class="keygroup"><kbd>Q</kbd><kbd>E</kbd> Yaw</span><span class="keygroup"><kbd>Space</kbd> Lift</span><span class="keygroup"><kbd>L</kbd> Land</span></div>
+                    <div class="controls" id="buttons">
+                        <button data-key="w">↑ Forward</button>
+                        <button data-key="a">← Left</button>
+                        <button data-key="s">↓ Back</button>
+                        <button data-key="d">Right →</button>
+                        <button data-key="r">↑ Lift</button>
+                        <button data-key="f">↓ Descend</button>
+                        <button data-key="q">⟲ Yaw</button>
+                        <button data-key="e">⟳ Yaw</button>
+                        <button data-key="land">Land</button>
+                    </div>
+                </div>
+                <div class="bottom">
+                    <div class="panel">
+                        <div class="bar"><span class="eyebrow"><span class="recorddot"></span>FLIGHT RECORDING</span><a download="" href="/recording">Export JSON</a></div>
+                        <div id="activity">Waiting for authenticated flight…</div>
+                    </div>
+                    <div class="panel">
+                        <div class="bar"><span class="eyebrow">SECURITY EVENT STREAM</span></div>
+                        <div id="events">Waiting…</div>
+                    </div>
+                </div>
+            </section>
+            <aside class="stack">
+                <button aria-controls="miniPanel" aria-expanded="true" class="map-toggle" id="mapToggle">▧ MINIMAP / HIDE</button>
+                <div class="panel map-panel" id="miniPanel">
+                    <div class="bar"><span class="eyebrow">LIVE NAVIGATION / NORTH UP</span><span class="muted" id="mapLink">WAITING</span></div>
+                    <div class="minimap-wrap">
+                        <canvas aria-label="Live north-up map of own and authenticated peer drone" id="miniCanvas"></canvas>
+                        <div class="map-tools"><button aria-label="Zoom out" id="mapMinus">−</button><button aria-label="Zoom in" id="mapPlus">+</button><button aria-pressed="true" class="active" id="mapFit">FIT BOTH</button><small id="mapScale">—</small></div>
+                        <div class="map-stats">
+                            <div><small>HORIZONTAL RANGE</small><b id="mapDist">—</b></div>
+                            <div><small>3D DISTANCE</small><b id="map3d">—</b></div>
+                            <div><small>PEER BEARING</small><b id="mapBearing">—</b></div>
+                            <div><small>ALTITUDE Δ</small><b id="mapDelta">—</b></div>
+                        </div>
+                        <div class="map-legend"><span class="accent">◆ Own drone</span><span class="gold">◆ Peer drone</span></div>
+                        <div class="warn" style="padding:8px 0 0">Distances in virtual meters. Only authenticated, recent remote telemetry is shown.</div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="bar"><span class="eyebrow">REMOTE UAV / LIVE TELEMETRY</span><span class="muted" id="peerStatus">OFFLINE</span></div>
+                    <div class="peer">
+                        <div>Identity <b id="peerId">—</b></div>
+                        <div>Position (X, Z) <b id="peerPos">—</b></div>
+                        <div>Altitude <b id="peerAlt">—</b></div>
+                        <div>Heading <b id="peerYaw">—</b></div>
+                        <div>Battery <b id="peerBattery">—</b></div>
+                        <div>Range <b id="peerRange">—</b></div>
+                        <div>Action <b class="gold" id="peerAction">—</b></div>
+                    </div>
+                </div>
+                <div class="panel">
+                    <div class="bar"><span class="eyebrow">SEVEN-LAYER SECURITY</span><span class="accent" id="rotation">0 sessions</span></div>
+                    <div class="layers" id="layers"></div>
+                    <div class="warn">Live local verification only. A fresh handshake resets the layer status. Remote state is cleared if authentication or the link fails.</div>
+                </div>
+                <div class="panel">
+                    <div class="bar"><span class="eyebrow">MISSION NOTES</span></div>
+                    <div class="warn">Each pilot controls only their own virtual drone. Both dashboards mirror authenticated flight states. The streamed virtual world spans 200 × 200 km with a 45 m altitude limit; it does not connect to physical aircraft. Recording retains the latest 6,000 local/remote samples in memory.</div>
+                </div>
+            </aside>
+        </main>
+        <script>
+            // Control state
+            const token='__CONTROL_TOKEN__';
+            const getElement = id => document.getElementById(id);
+            const pressedKeys = new Set();
+            let stateReceivedAt = 0;
+            let flightState = null;
+            let cameraMode = 'chase';
+            let focusPeer = false;
+            let visualStates = {};
+            let stateRequestPending = false;
+            const client = globalThis.crypto?.randomUUID?.() || ('pilot-' + Math.random().toString(36).slice(2));
+            let pilotActive = false;
+            let inputRequestPending = false;
+            let hasSentInput = false;
+            let inputFeedback = '—';
+
+            // Keyboard controls
+            const keyMap = {
+                KeyW: 'w',
+                KeyA: 'a',
+                KeyS: 's',
+                KeyD: 'd',
+                KeyQ: 'q',
+                KeyE: 'e',
+                KeyR: 'r',
+                KeyF: 'f',
+                KeyL: 'land',
+                Space: 'space',
+                ArrowUp: 'w',
+                ArrowDown: 's',
+                ArrowLeft: 'a',
+                ArrowRight: 'd'
+            };
+            const allowedKeys = ['w', 'a', 's', 'd', 'q', 'e', 'r', 'f', 'space', 'land'];
+            function mapKeyboardInput(e) {
+                return keyMap[e.code] || keyMap[e.key] || ({ ' ': 'space', l: 'land' }[e.key] || e.key.toLowerCase())
+            }
+            function renderInputStatus() {
+                getElement('inputKeys').textContent = 'Keys: ' + ([...pressedKeys].join(' + ').toUpperCase() || '—');
+                getElement('inputAck').textContent = 'Backend: ' + inputFeedback;
+                getElement('inputStatus').textContent = !pilotActive ? 'Click ENABLE KEYBOARD to fly' : flightState?.status !== 'SECURE' ? 'Pilot active • waiting for secure link' : 'Pilot active • hold R / SPACE to lift';
+                document.querySelectorAll('[data-key]').forEach(b => b.classList.toggle('pressed', pressedKeys.has(b.dataset.key)));
+            }
+            function activatePilot() {
+                pilotActive = true;
+                getElement('scene').focus({ preventScroll: true });
+                renderInputStatus();
+            }
+            getElement('pilot').onclick = activatePilot;
+            getElement('scene').addEventListener('pointerdown', activatePilot);
+            function releasePilot() {
+                pressedKeys.clear();
+                pilotActive = false;
+                renderInputStatus();
+                sendInput();
+            }
+            addEventListener('keydown', e => {
+                let k = mapKeyboardInput(e);
+                if (allowedKeys.includes(k) && pilotActive) {
+                    e.preventDefault();
+                    pressedKeys.add(k);
+                    renderInputStatus();
+                    sendInput();
+                }
+            });
+            addEventListener('keyup', e => {
+                pressedKeys.delete(mapKeyboardInput(e));
+                renderInputStatus();
+                sendInput();
+            });
+            addEventListener('blur', releasePilot);
+            document.addEventListener('visibilitychange', () => {
+                if (document.hidden) releasePilot()
+            });
+            document.querySelectorAll('[data-key]').forEach(b => {
+                const k = b.dataset.key;
+                b.onpointerdown = e => {
+                    e.preventDefault();
+                    activatePilot();
+                    b.setPointerCapture(e.pointerId);
+                    pressedKeys.add(k);
+                    renderInputStatus();
+                    sendInput()
+                };
+                b.onpointerup = b.onpointercancel = b.onlostpointercapture = () => {
+                    pressedKeys.delete(k);
+                    renderInputStatus();
+                    sendInput()
+                }
+            });
+
+            // Camera controls
+            function selectCameraMode(m) {
+                cameraMode = m;
+                for (const [id, v] of [['view', 'chase'], ['map', 'map'], ['fpv', 'fpv']]) getElement(id).classList.toggle('active', v === m);
+                activatePilot();
+            }
+            getElement('view').onclick = () => selectCameraMode('chase');
+            getElement('map').onclick = () => selectCameraMode('map');
+            getElement('fpv').onclick = () => selectCameraMode('fpv');
+            getElement('focus').onclick = () => {
+                focusPeer = !focusPeer;
+                getElement('focus').textContent = focusPeer ? 'FOCUS OWN' : 'FOCUS PEER';
+                activatePilot()
+            };
+            getElement('fullscreen').onclick = async () => {
+                try {
+                    if (document.fullscreenElement) await document.exitFullscreen(); else await getElement('scene').parentElement.requestFullscreen();
+                    activatePilot()
+                } catch (e) {
+                    inputFeedback = 'Fullscreen unavailable';
+                    renderInputStatus()
+                }
+            };
+
+            // Input requests
+            async function sendInput() {
+                if (inputRequestPending || (!pilotActive && !hasSentInput) || document.hidden && !hasSentInput) return;
+                if (!pressedKeys.size && !hasSentInput) return;
+                inputRequestPending = true;
+                const held = [...pressedKeys];
+                try {
+                    const r = await fetch('/input', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Flight-Token': token }, body: JSON.stringify({ keys: held, client }) });
+                    inputFeedback = r.ok ? 'accepted ' + held.length + ' key(s)' : r.status === 403 ? '403 — refresh this page' : r.status === 409 ? '409 — another pilot tab active' : 'HTTP ' + r.status;
+                    if (r.ok) hasSentInput = held.length > 0; else if (!held.length) hasSentInput = false
+                } catch {
+                    inputFeedback = 'local server unavailable'
+                } finally {
+                    inputRequestPending = false;
+                    renderInputStatus()
+                }
+            }
+            setInterval(sendInput, 70);
+
+            // Telemetry display
+            function formatNumber(x, n = 1) {
+                return Number(x).toFixed(n)
+            }
+            function updateDashboard(d) {
+                flightState = d;
+                stateReceivedAt = Date.now();
+                renderInputStatus();
+                if (d.input) {
+                    getElement('inputAck').textContent = 'Backend: ' + inputFeedback + ' | held ' + (d.input.keys.join(',') || '—') + ' | ' + d.input.count + ' accepted';
+                }
+                getElement('status').textContent = d.status;
+                getElement('status').className = d.status === 'SECURE' ? 'secure' : '';
+                getElement('identity').textContent = d.id + ' ↔ ' + d.peer;
+                getElement('alt').textContent = formatNumber(d.local.y) + ' m';
+                getElement('action').textContent = d.local.action;
+                getElement('speed').textContent = d.local.speed + ' m/s';
+                getElement('yaw').textContent = formatNumber(d.local.yaw, 0) + '°';
+                getElement('battery').textContent = formatNumber(d.local.battery, 0) + '%';
+                getElement('frames').textContent = d.rxTotal + ' / ' + d.txTotal;
+                getElement('rtt').textContent = d.latency == null ? '—' : d.latency + ' ms';
+                getElement('session').textContent = 'SESSION ' + (d.sessionId.slice(0, 8) || '—');
+                getElement('rotation').textContent = d.sessionCount + ' sessions';
+                const r = d.remote;
+                getElement('peerStatus').textContent = r ? 'AUTHENTICATED' : 'OFFLINE';
+                getElement('peerStatus').className = r ? 'pass' : 'muted';
+                getElement('peerId').textContent = d.peer;
+                getElement('peerPos').textContent = r ? formatNumber(r.x) + ', ' + formatNumber(r.z) : '—';
+                getElement('peerAlt').textContent = r ? formatNumber(r.y) + ' m' : '—';
+                getElement('peerYaw').textContent = r ? formatNumber(r.yaw, 0) + '°' : '—';
+                getElement('peerBattery').textContent = r ? formatNumber(r.battery, 0) + '%' : '—';
+                getElement('peerAction').textContent = r ? r.action : '—';
+                getElement('layers').replaceChildren(...d.names.map((n, i) => {
+                    let e = document.createElement('div');
+                    e.className = 'layer';
+                    let a = document.createElement('span');
+                    a.textContent = 'L' + (i + 1) + '  ' + n;
+                    let b = document.createElement('strong'), v = d.layers[i + 1]?.status || 'WAIT';
+                    b.textContent = v;
+                    b.className = v === 'PASS' ? 'pass' : v === 'REJECT' ? 'reject' : 'muted';
+                    e.append(a, b);
+                    e.title = d.layers[i + 1]?.message || '';
+                    return e
+                }));
+                let last = {};
+                getElement('activity').textContent = d.recording.filter(r => {
+                    if (last[r.uav] === r.action) return false;
+                    last[r.uav] = r.action;
+                    return true
+                }).slice(-18).reverse().map(r => `${r.time.slice(11, 19)} ${r.uav}  ${r.action} | alt ${formatNumber(r.y)} m | x ${formatNumber(r.x)} z ${formatNumber(r.z)}`).join('\n') || 'No flight samples';
+                getElement('events').textContent = d.events.slice(-20).reverse().map(e => `${e.time.slice(11, 19)} L${e.layer} ${e.status} ${e.message}`).join('\n');
+            }
+
+            // State polling
+            setInterval(async () => {
+                if (stateRequestPending) return;
+                stateRequestPending = true;
+                try {
+                    let r = await fetch('/state');
+                    if (r.ok) updateDashboard(await r.json())
+                } catch {
+                    getElement('status').textContent = 'LOCAL PROCESS OFFLINE';
+                    getElement('status').className = '';
+                    flightState = null
+                } finally {
+                    stateRequestPending = false
+                }
+            }, 150);
+
+            // Minimap
+            const mapCanvas = getElement('miniCanvas');
+            const mapContext = mapCanvas.getContext('2d');
+            let autoFitMap = true;
+            let mapSpan = 100;
+            getElement('mapToggle').onclick = () => {
+                const p = getElement('miniPanel');
+                p.hidden = !p.hidden;
+                getElement('mapToggle').textContent = p.hidden ? '▧ MINIMAP / SHOW' : '▧ MINIMAP / HIDE';
+                getElement('mapToggle').setAttribute('aria-expanded', String(!p.hidden));
+            };
+            function setMapFit(v) {
+                autoFitMap = v;
+                getElement('mapFit').classList.toggle('active', v);
+                getElement('mapFit').setAttribute('aria-pressed', String(v));
+            }
+            getElement('mapFit').onclick = () => setMapFit(!autoFitMap);
+            getElement('mapMinus').onclick = () => {
+                setMapFit(false);
+                mapSpan = Math.min(400000, mapSpan * 2)
+            };
+            getElement('mapPlus').onclick = () => {
+                setMapFit(false);
+                mapSpan = Math.max(20, mapSpan / 2)
+            };
+            const formatDistance = n => n >= 1000 ? (n / 1000).toFixed(2) + ' km' : n.toFixed(1) + ' m';
+            function getFreshPeer() {
+                return flightState?.status === 'SECURE' && flightState.remote && Date.now() - stateReceivedAt < 2000 && Date.now() - flightState.lastPeer < 2500 ? flightState.remote : null;
+            }
+            function drawMinimap() {
+                const own = Date.now() - stateReceivedAt < 2000 ? flightState?.local : null, r = getFreshPeer();
+                let dx = 0, dz = 0, dy = 0, dist = 0, bearing = 0;
+                if (own && r) {
+                    dx = r.x - own.x;
+                    dz = r.z - own.z;
+                    dy = r.y - own.y;
+                    dist = Math.hypot(dx, dz);
+                    bearing = (Math.atan2(dx, -dz) * 180 / Math.PI + 360) % 360;
+                }
+                const btxt = dist < .01 ? '—' : String(Math.round(bearing) % 360).padStart(3, '0') + '° ' + ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'][Math.round(bearing / 45) % 8];
+                getElement('mapDist').textContent = own && r ? formatDistance(dist) : '—';
+                getElement('peerRange').textContent = getElement('mapDist').textContent;
+                getElement('map3d').textContent = own && r ? formatDistance(Math.hypot(dist, dy)) : '—';
+                getElement('mapBearing').textContent = own && r ? btxt : '—';
+                getElement('mapDelta').textContent = own && r ? (dy >= 0 ? '+' : '') + dy.toFixed(1) + ' m' : '—';
+                getElement('mapLink').textContent = r ? 'LIVE' : 'NO PEER';
+                getElement('mapLink').className = r ? 'pass' : 'muted';
+                if (getElement('miniPanel').hidden || !mapContext) return;
+                const W = mapCanvas.clientWidth, H = mapCanvas.clientHeight;
+                if (!W || !H) return;
+                const d = Math.min(devicePixelRatio || 1, 2);
+                if (mapCanvas.width !== Math.round(W * d) || mapCanvas.height !== Math.round(H * d)) {
+                    mapCanvas.width = Math.round(W * d);
+                    mapCanvas.height = Math.round(H * d);
+                }
+                const g = mapContext;
+                g.setTransform(d, 0, 0, d, 0, 0);
+                g.fillStyle = '#0b2028';
+                g.fillRect(0, 0, W, H);
+                if (!own) {
+                    g.fillStyle = '#9ab2be';
+                    g.font = '12px system-ui';
+                    g.textAlign = 'center';
+                    g.fillText('Waiting for local state', W / 2, H / 2);
+                    return;
+                }
+                if (autoFitMap) mapSpan = Math.min(400000, Math.max(100, 2.7 * Math.max(Math.abs(dx), Math.abs(dz))));
+                const sc = Math.min(W, H) / mapSpan, cx = W / 2, cy = H / 2, P = (x, z) => [cx + (x - own.x) * sc, cy + (z - own.z) * sc];
+                let step = 10 ** Math.floor(Math.log10(mapSpan / 4));
+                if (mapSpan / step > 10) step *= 2;
+                g.strokeStyle = '#31515b';
+                g.lineWidth = .7;
+                for (let x = Math.floor((own.x - mapSpan) / step) * step; x <= own.x + mapSpan; x += step) {
+                    let a = P(x, own.z)[0];
+                    g.beginPath();
+                    g.moveTo(a, 0);
+                    g.lineTo(a, H);
+                    g.stroke()
+                }
+                for (let z = Math.floor((own.z - mapSpan) / step) * step; z <= own.z + mapSpan; z += step) {
+                    let a = P(own.x, z)[1];
+                    g.beginPath();
+                    g.moveTo(0, a);
+                    g.lineTo(W, a);
+                    g.stroke()
+                }
+                let [hx, hz] = P(0, 0);
+                g.fillStyle = '#647d6c';
+                g.fillRect(hx - 7.5 * sc, hz - 72.5 * sc, 15 * sc, 145 * sc);
+                g.strokeStyle = '#63878a';
+                g.strokeRect(hx - 74 * sc, hz - 74 * sc, 148 * sc, 148 * sc);
+                g.font = '10px system-ui';
+                g.textAlign = 'center';
+                g.fillStyle = '#b2c9cd';
+                if (hx > 25 && hx < W - 25 && hz > 20 && hz < H - 20) g.fillText('AIRFIELD', hx, hz + 12);
+                g.fillStyle = '#dce8e9';
+                g.fillText('N', W / 2, 12);
+                g.fillText('S', W / 2, H - 6);
+                g.fillText('W', 9, H / 2);
+                g.fillText('E', W - 9, H / 2);
+                function marker(x, y, yaw, color, id) {
+                    g.save();
+                    g.translate(x, y);
+                    g.rotate(-yaw * Math.PI / 180);
+                    g.fillStyle = color;
+                    g.beginPath();
+                    g.moveTo(0, -9);
+                    g.lineTo(6, 7);
+                    g.lineTo(0, 3);
+                    g.lineTo(-6, 7);
+                    g.closePath();
+                    g.fill();
+                    g.restore();
+                    g.fillStyle = color;
+                    g.fillText(id, x, Math.max(23, Math.min(H - 15, y + 19)));
+                }
+                if (r) {
+                    let px = cx + dx * sc, py = cy + dz * sc;
+                    const off = px < 18 || px > W - 18 || py < 18 || py > H - 18;
+                    const f = Math.min(1, (W / 2 - 18) / Math.max(1, Math.abs(px - cx)), (H / 2 - 18) / Math.max(1, Math.abs(py - cy)));
+                    px = cx + (px - cx) * f;
+                    py = cy + (py - cy) * f;
+                    g.setLineDash([4, 4]);
+                    g.strokeStyle = '#edab4e';
+                    g.beginPath();
+                    g.moveTo(cx, cy);
+                    g.lineTo(px, py);
+                    g.stroke();
+                    g.setLineDash([]);
+                    marker(px, py, off ? -bearing : r.yaw, '#ffd085', off ? 'PEER ↗' : flightState.peer);
+                }
+                marker(cx, cy, own.yaw, '#5fe7db', flightState.id);
+                getElement('mapScale').textContent = formatDistance(mapSpan) + ' span';
+            }
+            setInterval(drawMinimap, 120);
+
+            // Scene rendering
+            const gameCanvas = getElement('scene');
+            let webgl = null;
+            try {
+                webgl = gameCanvas.getContext('webgl', { antialias: true, alpha: false })
+            } catch {
+            }
+            if (!webgl) {
+                // 2D rendering
+                getElement('renderStatus').textContent = 'Compatibility graphics (WebGL unavailable)';
+                const canvas = getElement('scene'), ctx = canvas.getContext('2d');
+                let W = 0, H = 0;
+                function resize() {
+                    const r = canvas.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2);
+                    W = r.width;
+                    H = r.height;
+                    if (canvas.width !== Math.round(W * d) || canvas.height !== Math.round(H * d)) {
+                        canvas.width = Math.round(W * d);
+                        canvas.height = Math.round(H * d);
+                        ctx.setTransform(d, 0, 0, d, 0, 0)
+                    }
+                }
+                function path(pts, fill, stroke, width = 1) {
+                    ctx.beginPath();
+                    pts.forEach((p, i) => i ? ctx.lineTo(...p) : ctx.moveTo(...p));
+                    if (fill) {
+                        ctx.closePath();
+                        ctx.fillStyle = fill;
+                        ctx.fill()
+                    }
+                    if (stroke) {
+                        ctx.strokeStyle = stroke;
+                        ctx.lineWidth = width;
+                        ctx.stroke()
+                    }
+                }
+                function label(t, x, y, c = '#c2e1e8', size = 11) {
+                    ctx.fillStyle = c;
+                    ctx.font = `${size}px system-ui`;
+                    ctx.textAlign = 'center';
+                    ctx.fillText(t, x, y)
+                }
+                function draw(now) {
+                    resize();
+                    ctx.clearRect(0, 0, W, H);
+                    const bg = ctx.createLinearGradient(0, 0, 0, H);
+                    bg.addColorStop(0, '#294c63');
+                    bg.addColorStop(.45, '#8bb1b9');
+                    bg.addColorStop(1, '#233f42');
+                    ctx.fillStyle = bg;
+                    ctx.fillRect(0, 0, W, H);
+                    const own = flightState?.local || { x: -16, z: 0, y: 0, yaw: 0 }, peer = flightState?.remote;
+                    let target = (focusPeer && peer ? peer : own);
+                    let scale = cameraMode === 'map' ? Math.min(W / 160, H / 155) : Math.min(W / 190, H / 110);
+                    let cx = target.x, cz = target.z;
+                    const P = (x, z, y = 0) => cameraMode === 'map' ? [W / 2 + (x - cx) * scale, H / 2 + (z - cz) * scale - y * .18 * scale] : [W / 2 + (x - cx - (z - cz) * .38) * scale, H * .48 + ((z - cz) * .49 + (x - cx) * .13 - y * .95) * scale];
+                    const ground = [P(cx - 250, cz - 250), P(cx + 250, cz - 250), P(cx + 250, cz + 250), P(cx - 250, cz + 250)];
+                    path(ground, '#294e4a', '#769b87', 1.5);
+                    for (let i = -20; i <= 20; i++) {
+                        let x = Math.floor(cx / 10) * 10 + i * 10, z = Math.floor(cz / 10) * 10 + i * 10;
+                        path([P(x, cz - 200), P(x, cz + 200)], null, '#6e9a8c42');
+                        path([P(cx - 200, z), P(cx + 200, z)], null, '#6e9a8c42')
+                    }
+                    path([P(-70, -70), P(70, -70), P(70, 70), P(-70, 70), P(-70, -70)], null, '#dbb960', 1.5);
+                    path([P(-8, -70), P(8, -70), P(8, 70), P(-8, 70)], '#31454c', '#60767a');
+                    for (let z = -66; z < 68; z += 12)path([P(0, z), P(0, z + 5)], null, '#d4e3d8', 2);
+                    function building(x, z, w, h, dep) {
+                        let p = [P(x, z), P(x + w, z), P(x + w, z + dep), P(x, z + dep)], t = [P(x, z, h), P(x + w, z, h), P(x + w, z + dep, h), P(x, z + dep, h)];
+                        path([p[1], p[2], t[2], t[1]], '#324e58', '#66838b');
+                        path([p[2], p[3], t[3], t[2]], '#40616b', '#66838b');
+                        path(t, '#78989b', '#a2b7b5');
+                    }
+                    for (const a of [[-61, -58, 17, 13, 15], [43, -52, 18, 19, 18], [-65, 33, 14, 11, 20], [46, 36, 14, 16, 18]]) building(...a);
+                    for (const x of [-16, 16]) {
+                        let p = P(x, 0), s = scale * 5;
+                        ctx.strokeStyle = x < 0 ? '#67eddd' : '#ffd085';
+                        ctx.lineWidth = 2;
+                        ctx.beginPath();
+                        ctx.ellipse(p[0], p[1], s, s * (cameraMode === 'map' ? 1 : .48), 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        label('H', p[0], p[1] + 4, x < 0 ? '#67eddd' : '#ffd085', 12)
+                    }
+                    for (const [x, z] of [[-44, -18], [42, -18], [-40, 25], [37, 20]]) {
+                        let p = P(x, z);
+                        ctx.fillStyle = '#1b3832';
+                        ctx.beginPath();
+                        ctx.ellipse(...p, 6, 3, 0, 0, 7);
+                        ctx.fill();
+                        let t = P(x, z, 5);
+                        path([p, t], null, '#7f6948', 2);
+                        ctx.fillStyle = '#36785f';
+                        ctx.beginPath();
+                        ctx.arc(t[0], t[1], scale * 2.2, 0, 7);
+                        ctx.fill()
+                    }
+                    function drone(id, r, col) {
+                        if (!r) return;
+                        let v = visualStates[id] || { ...r };
+                        for (const k of ['x', 'z', 'y']) v[k] += (r[k] - v[k]) * .18;
+                        v.yaw = r.yaw;
+                        visualStates[id] = v;
+                        const p = P(v.x, v.z, v.y), g = P(v.x, v.z), s = Math.max(12, scale * 3.7), ang = (v.yaw || 0) * Math.PI / 180;
+                        ctx.fillStyle = '#06141d55';
+                        ctx.beginPath();
+                        ctx.ellipse(g[0], g[1], s * 1.1, s * .37, 0, 0, 7);
+                        ctx.fill();
+                        path([g, p], null, col + '77', 1);
+                        ctx.save();
+                        ctx.translate(...p);
+                        ctx.rotate(ang);
+                        for (const [x, y] of [[-s, -s * .65], [s, -s * .65], [-s, s * .65], [s, s * .65]]) {
+                            path([[0, 0], [x, y]], null, '#172e3b', 5);
+                            ctx.fillStyle = '#1d3442';
+                            ctx.beginPath();
+                            ctx.arc(x, y, s * .34, 0, 7);
+                            ctx.fill();
+                            ctx.strokeStyle = col;
+                            ctx.lineWidth = 1.4;
+                            ctx.stroke();
+                            let a = now * .022 + x;
+                            path([[x + Math.cos(a) * s * .4, y + Math.sin(a) * s * .4], [x - Math.cos(a) * s * .4, y - Math.sin(a) * s * .4]], null, '#dce9e8', 1.6)
+                        }
+                        ctx.fillStyle = col;
+                        ctx.beginPath();
+                        ctx.roundRect(-s * .42, -s * .39, s * .84, s * .78, 4);
+                        ctx.fill();
+                        path([[0, -s * .65], [-s * .21, -s * .27], [s * .21, -s * .27]], '#ffffff');
+                        ctx.restore();
+                        label(id + '  ' + formatNumber(r.y) + 'm', p[0], p[1] - s - 8, col, 12);
+                        label(r.action || 'HOLD', p[0], p[1] + s + 13, '#eef7f6', 10)
+                    }
+                    if (flightState) {
+                        drone(flightState.id, own, '#67eddd');
+                        drone(flightState.peer, peer, '#ffd085')
+                    } else drone('LOCAL', own, '#67eddd');
+                    getElement('viewlabel').textContent = (cameraMode === 'map' ? 'TACTICAL' : 'CHASE') + ' / ' + (focusPeer ? 'PEER UAV' : 'OWN UAV');
+                    requestAnimationFrame(draw)
+                }
+                requestAnimationFrame(draw);
+            } else {
+
+                // WebGL rendering
+                const gl = webgl;
+                getElement('renderStatus').textContent = 'WebGL • real-time 3D';
+
+                // Shaders
+                const vs = `
+                    attribute vec3 aPos,aNormal;
+                    uniform mat4 uVP;
+                    uniform vec3 uPos,uScale;
+                    uniform float uYaw;
+                    varying vec3 vN,vP;
+                    void main() {
+                        float c=cos(uYaw),s=sin(uYaw);
+                        mat3 R=mat3(c,0.,-s,0.,1.,0.,s,0.,c);
+                        vP=R*(aPos*uScale)+uPos;
+                        vN=normalize(R*(aNormal/uScale));
+                        gl_Position=uVP*vec4(vP,1.);
+                    }
+                `;
+                const fs = `
+                    precision mediump float;
+                    varying vec3 vN,vP;
+                    uniform vec3 uColor,uEye;
+                    uniform float uEmissive;
+                    void main() {
+                        vec3 n=normalize(vN);
+                        float d=max(dot(n,normalize(vec3(-.6,.9,.45))),0.);
+                        vec3 col=uColor*(.44+.56*d)+vec3(.08,.10,.13)*max(n.y,0.);
+                        float fog=1.-exp(-length(vP-uEye)*.0030);
+                        col=mix(col,uColor,uEmissive);
+                        gl_FragColor=vec4(mix(col,vec3(.61,.75,.85),min(fog,.83)),1.);
+                    }
+                `;
+                function shader(t, src) {
+                    let s = gl.createShader(t);
+                    gl.shaderSource(s, src);
+                    gl.compileShader(s);
+                    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw Error(gl.getShaderInfoLog(s));
+                    return s
+                }
+                const pr = gl.createProgram();
+                gl.attachShader(pr, shader(gl.VERTEX_SHADER, vs));
+                gl.attachShader(pr, shader(gl.FRAGMENT_SHADER, fs));
+                gl.linkProgram(pr);
+                if (!gl.getProgramParameter(pr, gl.LINK_STATUS)) throw Error(gl.getProgramInfoLog(pr));
+                gl.useProgram(pr);
+                const A = { p: gl.getAttribLocation(pr, 'aPos'), n: gl.getAttribLocation(pr, 'aNormal') }, U = Object.fromEntries(['VP', 'Pos', 'Scale', 'Yaw', 'Color', 'Eye', 'Emissive'].map(n => [n, gl.getUniformLocation(pr, 'u' + n)]));
+                gl.enableVertexAttribArray(A.p);
+                gl.enableVertexAttribArray(A.n);
+                gl.enable(gl.DEPTH_TEST);
+                gl.clearColor(.61, .75, .85, 1);
+
+                // Geometry helpers
+                const sub = (a, b) => a.map((v, i) => v - b[i]), cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], unit = a => {
+                    let l = Math.hypot(...a) || 1;
+                    return a.map(v => v / l)
+                }, dot = (a, b) => a.reduce((v, x, i) => v + x * b[i], 0);
+                function mesh(build) {
+                    let a = [];
+                    function tri(x, y, z, n) {
+                        n = n || unit(cross(sub(y, x), sub(z, x)));
+                        for (let p of [x, y, z]) a.push(...p, ...n)
+                    }
+                    function quad(a, b, c, d, n) {
+                        tri(a, b, c, n);
+                        tri(a, c, d, n)
+                    }
+                    build(tri, quad);
+                    const b = gl.createBuffer();
+                    gl.bindBuffer(gl.ARRAY_BUFFER, b);
+                    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(a), gl.STATIC_DRAW);
+                    return { b, count: a.length / 6 }
+                }
+                const cube = mesh((t, q) => {
+                    const p = [[-.5, -.5, -.5], [.5, -.5, -.5], [.5, .5, -.5], [-.5, .5, -.5], [-.5, -.5, .5], [.5, -.5, .5], [.5, .5, .5], [-.5, .5, .5]];
+                    for (const [a, b, c, d, n] of [[0, 3, 2, 1, [0, 0, -1]], [4, 5, 6, 7, [0, 0, 1]], [0, 4, 7, 3, [-1, 0, 0]], [1, 2, 6, 5, [1, 0, 0]], [3, 7, 6, 2, [0, 1, 0]], [0, 1, 5, 4, [0, -1, 0]]]) q(p[a], p[b], p[c], p[d], n)
+                });
+                function radial(top, bottom, segments) {
+                    return mesh((t, q) => {
+                        for (let i = 0; i < segments; i++) {
+                            let a = i * 2 * Math.PI / segments, b = (i + 1) * 2 * Math.PI / segments;
+                            let p = (r, y, v) => [r * Math.cos(v), y, r * Math.sin(v)];
+                            q(p(bottom, -.5, a), p(bottom, -.5, b), p(top, .5, b), p(top, .5, a), unit([Math.cos((a + b) / 2), bottom - top, Math.sin((a + b) / 2)]));
+                            t([0, .5, 0], p(top, .5, a), p(top, .5, b), [0, 1, 0]);
+                            t([0, -.5, 0], p(bottom, -.5, b), p(bottom, -.5, a), [0, -1, 0])
+                        }
+                    })
+                }
+                const cyl = radial(.5, .5, 20), cone = radial(0, .5, 12), sphere = mesh((t, q) => {
+                    function p(a, b) {
+                        return [.5 * Math.sin(a) * Math.cos(b), .5 * Math.cos(a), .5 * Math.sin(a) * Math.sin(b)]
+                    }
+                    for (let i = 0; i < 10; i++)for (let j = 0; j < 16; j++) {
+                        let a = i * Math.PI / 10, b = (i + 1) * Math.PI / 10, c = j * Math.PI / 8, d = (j + 1) * Math.PI / 8;
+                        let x = p(a, c), y = p(b, c), z = p(b, d), w = p(a, d);
+                        q(x, y, z, w, unit(x.map((v, k) => v + y[k] + z[k] + w[k])))
+                    }
+                });
+                const col = (hex) => [parseInt(hex.slice(0, 2), 16) / 255, parseInt(hex.slice(2, 4), 16) / 255, parseInt(hex.slice(4, 6), 16) / 255];
+                let current = null;
+                function drawObj(m, p, s, c, yaw = 0, e = 0) {
+                    if (current !== m) {
+                        current = m;
+                        gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+                        gl.vertexAttribPointer(A.p, 3, gl.FLOAT, false, 24, 0);
+                        gl.vertexAttribPointer(A.n, 3, gl.FLOAT, false, 24, 12)
+                    }
+                    gl.uniform3fv(U.Pos, p);
+                    gl.uniform3fv(U.Scale, s);
+                    gl.uniform3fv(U.Color, typeof c === 'string' ? col(c) : c);
+                    gl.uniform1f(U.Yaw, yaw);
+                    gl.uniform1f(U.Emissive, e);
+                    gl.drawArrays(gl.TRIANGLES, 0, m.count)
+                }
+
+                // Airfield objects
+                const objects = [];
+                function obj(m, p, s, c, y = 0, e = 0) {
+                    objects.push([m, p, s, c, y, e])
+                }
+                const box = (x, y, z, w, h, d, c, rot = 0) => obj(cube, [x, y, z], [w, h, d], c, rot);
+                let seed = 123;
+                function rand() {
+                    seed = (1664525 * seed + 1013904223) >>> 0;
+                    return seed / 4294967296;
+                }
+                box(0, -.07, 0, 148, .12, 148, '6d8751');
+                for (let i = 0; i < 160; i++) {
+                    let x = (rand() - .5) * 145, z = (rand() - .5) * 145;
+                    if (Math.abs(x) < 14 || Math.abs(z) < 9) continue;
+                    box(x, .007, z, 3 + rand() * 7, .015, 2 + rand() * 7, ['718a52', '647d48', '798e54', '687f49'][i % 4]);
+                }
+                box(0, .05, 0, 15, .16, 145, '3b4448');
+                box(0, .045, 0, 19, .08, 145, '787c72');
+                box(0, .10, 0, 15, .08, 145, '444b4e');
+                for (let z = -65; z <= 65; z += 9)box(0, .16, z, .25, .02, 4.5, 'e4e3d3');
+                for (let x of [-6.6, 6.6]) box(x, .16, 0, .16, .02, 141, 'd8dcd1');
+                for (let z of [-66, 66]) for (let x = -5; x <= 5; x += 2)box(x, .17, z, .7, .02, 3, 'e9e5d8');
+                for (const [x, color] of [[-16, '37d9d0'], [16, 'edab4e']]) {
+                    obj(cyl, [x, .09, 0], [10, .14, 10], '353f42');
+                    obj(cyl, [x, .17, 0], [9, .03, 9], color);
+                    obj(cyl, [x, .2, 0], [8.3, .04, 8.3], '353f42');
+                    for (let a of [-1.3, 1.3]) box(x + a, .24, 0, .45, .04, 4.6, 'e7e9dc');
+                    box(x, .24, 0, 2.6, .04, .45, 'e7e9dc')
+                }
+                for (const [x, z, w, h, d] of [[-52, -49, 22, 10, 15], [44, -47, 24, 14, 17], [-56, 43, 19, 12, 19], [50, 43, 16, 9, 20]]) {
+                    box(x, h / 2, z, w, h, d, '9aaba7');
+                    box(x, h + .3, z, w + 1, .7, d + 1, '35454b');
+                    for (let y = 2.7; y < h - 1; y += 3.1) {
+                        for (let xx = x - w / 2 + 2; xx < x + w / 2 - 1; xx += 3)box(xx, y, z + d / 2 + .025, 1.6, 1.7, .08, '304b5b');
+                        for (let zz = z - d / 2 + 2; zz < z + d / 2 - 1; zz += 3)box(x + w / 2 + .025, y, zz, .08, 1.7, 1.6, '3a596a')
+                    }
+                    box(x, 2, z + d / 2 + .1, 4, 4, .12, '4e6169');
+                }
+                for (let i = 0; i < 65; i++) {
+                    let x = (rand() - .5) * 290, z = (rand() - .5) * 290;
+                    if (Math.abs(x) < 23 || Math.abs(z) < 12 || Math.abs(x) < 70 && Math.abs(z) > 32 && Math.abs(z) < 65) continue;
+                    let h = 3 + rand() * 4;
+                    obj(cyl, [x, h * .35, z], [.45, h * .7, .45], '746048');
+                    obj(cone, [x, h * .72, z], [h * .72, h * .95, h * .72], i % 2 ? '355a3b' : '426b42');
+                    obj(cone, [x, h * 1.02, z], [h * .53, h * .7, h * .53], '4b7549')
+                }
+                for (let i = 0; i < 22; i++) {
+                    let a = i * 2 * Math.PI / 22, r = 185 + rand() * 70, h = 22 + rand() * 38;
+                    obj(cone, [Math.sin(a) * r, h * .32, Math.cos(a) * r], [65 + rand() * 50, h, 65 + rand() * 40], '647d70', a);
+                }
+                for (let i = 0; i < 12; i++) {
+                    let x = (rand() - .5) * 500, z = (rand() - .5) * 500, y = 65 + rand() * 18;
+                    obj(sphere, [x, y, z], [28 + rand() * 20, 4 + rand() * 4, 12 + rand() * 15], 'e4edf1', 0, .8);
+                }
+
+                // Terrain streaming
+                const TILE = 160, tiles = new Map();
+                function tile(ix, iz) {
+                    const k = ix + ',' + iz;
+                    if (tiles.has(k)) return tiles.get(k);
+                    let st = (Math.imul(ix, 73856093) ^ Math.imul(iz, 19349663) ^ 12345) >>> 0;
+                    const r = () => {
+                        st = (Math.imul(st, 1664525) + 1013904223) >>> 0;
+                        return st / 4294967296
+                    };
+                    let x = ix * TILE, z = iz * TILE;
+                    const out = [[cube, [x + TILE / 2, -.55, z + TILE / 2], [TILE, 1, TILE], ['526b42', '567044', '587247', '536d42'][Math.floor(r() * 4)], 0, 0]];
+                    for (let i = 0; i < 8; i++) {
+                        let a = x + r() * TILE, b = z + r() * TILE;
+                        if (Math.abs(a) < 150 && Math.abs(b) < 150) continue;
+                        let h = 3 + r() * 5;
+                        out.push([cube, [a, .005, b], [6 + r() * 12, .02, 5 + r() * 9], '647d48', r() * 3, 0]);
+                        out.push([cyl, [a, h * .35, b], [.4, h * .7, .4], '746048', 0, 0], [cone, [a, h * .86, b], [h * .65, h, h * .65], '3b6441', 0, 0]);
+                    }
+                    tiles.set(k, out);
+                    return out;
+                }
+                function streamWorld(x, z) {
+                    const ix = Math.floor(x / TILE), iz = Math.floor(z / TILE), keep = new Set();
+                    for (let a = ix - 3; a <= ix + 3; a++)for (let b = iz - 3; b <= iz + 3; b++) {
+                        keep.add(a + ',' + b);
+                        for (const o of tile(a, b)) drawObj(...o);
+                    }
+                    for (const k of tiles.keys()) if (!keep.has(k)) tiles.delete(k);
+                }
+
+                // Camera matrices
+                function multiply(a, b) {
+                    let r = new Float32Array(16);
+                    for (let j = 0; j < 4; j++)for (let i = 0; i < 4; i++)for (let k = 0; k < 4; k++)r[j * 4 + i] += a[k * 4 + i] * b[j * 4 + k];
+                    return r;
+                }
+                function viewMatrix(eye, target) {
+                    let z = unit(sub(eye, target)), x = unit(cross(Math.abs(z[1]) > .995 ? [0, 0, -1] : [0, 1, 0], z)), y = cross(z, x);
+                    return [x[0], y[0], z[0], 0, x[1], y[1], z[1], 0, x[2], y[2], z[2], 0, -dot(x, eye), -dot(y, eye), -dot(z, eye), 1]
+                }
+                function projection(aspect) {
+                    let f = 1 / Math.tan(Math.PI / 5.1), n = .15, far = 900;
+                    return [f / aspect, 0, 0, 0, 0, f, 0, 0, 0, 0, (far + n) / (n - far), -1, 0, 0, 2 * far * n / (n - far), 0]
+                }
+
+                // Drone rendering
+                function smooth(id, r) {
+                    if (!r) {
+                        delete visualStates[id];
+                        return null
+                    }
+                    let v = visualStates[id] || { ...r };
+                    for (let k of ['x', 'y', 'z']) v[k] += (r[k] - v[k]) * .22;
+                    let delta = ((r.yaw - v.yaw + 540) % 360) - 180;
+                    v.yaw = (v.yaw + delta * .2 + 360) % 360;
+                    visualStates[id] = v;
+                    return { ...r, ...v };
+                }
+                function drone(v, color, now) {
+                    if (!v) return;
+                    let a = v.yaw * Math.PI / 180, ca = Math.cos(a), sa = Math.sin(a);
+                    let p = (x, y, z) => [v.x + x * ca + z * sa, v.y + 1.0 + y, v.z - x * sa + z * ca];
+                    let d = (m, x, y, z, w, h, l, c, rot = 0, e = 0) => drawObj(m, p(x, y, z), [w, h, l], c, a + rot, e);
+
+                    drawObj(cyl, [v.x, .18, v.z], [5.5, .018, 5.5], '35473b');
+                    d(sphere, 0, .02, 0, 2.4, .75, 3.1, '252e35');
+                    d(sphere, 0, .27, -.15, 1.7, .52, 2.1, '687882');
+                    d(cube, 0, .42, .15, 1.1, .07, 1.3, color, 0, .4);
+                    d(sphere, 0, -.37, -1.08, .75, .6, .65, '202930');
+                    d(sphere, 0, -.37, -1.36, .33, .33, .18, '436d8b', 0, .65);
+
+                    for (let sx of [-1, 1]) for (let sz of [-1, 1]) {
+                        let x = sx * 1.65, z = sz * 1.65;
+                        d(cube, x / 2, .03, z / 2, 2.4, .20, .24, '242b31', Math.atan2(-z, x));
+                        d(cyl, x, .18, z, .64, .48, .64, '46545c');
+                        d(cyl, x, .48, z, .20, .14, .20, '121a21');
+                        d(cyl, x, .46, z, 2.15, .028, 2.15, '616e71');
+                        let rot = v.y > .04 ? now * .027 * (sx * sz) : .5;
+                        d(cube, x, .51, z, 2.1, .055, .18, '1d282e', rot);
+                        d(cube, x, .52, z, .12, .06, .12, 'c4cdd1');
+                        d(sphere, x, .02, z, .24, .22, .24, sz < 0 ? '64ebbd' : 'f46e54', 0, .9)
+                    }
+                    for (let x of [-.85, .85]) {
+                        d(cube, x, -.45, 0, .12, .72, .12, '2d3941');
+                        d(cube, x, -.79, 0, .18, .13, 2.1, '252e34')
+                    }
+                }
+
+                // Scene animation
+                let eye = null;
+                const labels = {};
+                function label3d(id, v, color, vp, W, H) {
+                    let el = labels[id];
+                    if (!el) {
+                        el = document.createElement('div');
+                        el.style.cssText = 'position:absolute;pointer-events:none;transform:translate(-50%,-100%);padding:4px 8px;background:#0b1926d9;border:1px solid currentColor;border-radius:5px;font:700 11px system-ui;white-space:nowrap';
+                        gameCanvas.parentElement.append(el);
+                        labels[id] = el
+                    }
+                    if (!v) {
+                        el.hidden = true;
+                        return
+                    }
+                    let p = [v.x, v.y + 3, v.z, 1], q = [0, 0, 0, 0];
+                    for (let i = 0; i < 4; i++)for (let j = 0; j < 4; j++)q[i] += vp[j * 4 + i] * p[j];
+                    el.hidden = q[3] <= 0 || Math.abs(q[0] / q[3]) > 1 || Math.abs(q[1] / q[3]) > 1;
+                    if (!el.hidden) {
+                        el.style.left = (q[0] / q[3] * .5 + .5) * W + 'px';
+                        el.style.top = (.5 - q[1] / q[3] * .5) * H + 'px';
+                        el.style.color = color;
+                        el.textContent = id + ' · ' + v.y.toFixed(1) + ' m'
+                    }
+                }
+                function frame(now) {
+                    let w = gameCanvas.clientWidth, h = gameCanvas.clientHeight, d = Math.min(devicePixelRatio || 1, 1.6);
+                    if (w < 1 || h < 1) {
+                        requestAnimationFrame(frame);
+                        return
+                    }
+                    let rw = Math.round(w * d), rh = Math.round(h * d);
+                    if (gameCanvas.width !== rw || gameCanvas.height !== rh) {
+                        gameCanvas.width = rw;
+                        gameCanvas.height = rh
+                    }
+                    gl.viewport(0, 0, rw, rh);
+                    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+                    const own = smooth('own', flightState?.local || { x: -16, y: 0, z: 0, yaw: 0 }), other = smooth('peer', flightState?.remote);
+                    const t = focusPeer && other ? other : own, ang = t.yaw * Math.PI / 180;
+                    const forward = [-Math.sin(ang), 0, -Math.cos(ang)];
+                    let desired, target;
+                    if (cameraMode === 'map') {
+                        desired = [t.x, 143, t.z + 0.1];
+                        target = [t.x, 0, t.z]
+                    } else if (cameraMode === 'fpv') {
+                        desired = [t.x + forward[0] * 1.8, t.y + 1.6, t.z + forward[2] * 1.8];
+                        target = [desired[0] + forward[0] * 30, desired[1] - 2, desired[2] + forward[2] * 30]
+                    } else {
+                        desired = [t.x - forward[0] * 15, t.y + 9, t.z - forward[2] * 15];
+                        target = [t.x + forward[0] * 5, t.y + 1, t.z + forward[2] * 5]
+                    }
+                    if (!eye || cameraMode === 'fpv' || cameraMode === 'map' || Math.hypot(...sub(eye, desired)) > 80) eye = desired; else eye = eye.map((v, i) => v + (desired[i] - v) * .12);
+                    let vp = multiply(projection(w / h), viewMatrix(eye, target));
+                    gl.uniformMatrix4fv(U.VP, false, vp);
+                    gl.uniform3fv(U.Eye, eye);
+                    current = null;
+                    streamWorld(t.x, t.z);
+                    if (Math.hypot(t.x, t.z) < 750) for (let o of objects) drawObj(...o);
+                    if (cameraMode !== 'fpv' || focusPeer) drone(own, '37d9d0', now);
+                    if (cameraMode !== 'fpv' || !focusPeer) drone(other, 'edab4e', now);
+                    label3d(flightState?.id || 'LOCAL', cameraMode === 'fpv' && !focusPeer ? null : own, '#72fff0', vp, w, h);
+                    label3d(flightState?.peer || 'PEER', cameraMode === 'fpv' && focusPeer ? null : other, '#ffd085', vp, w, h);
+                    getElement('viewlabel').textContent = cameraMode.toUpperCase() + ' / ' + (focusPeer ? 'PEER UAV' : 'OWN UAV');
+                    requestAnimationFrame(frame)
+                }
+                requestAnimationFrame(frame);
+            }
+        </script>
+    </body>
+
+</html>

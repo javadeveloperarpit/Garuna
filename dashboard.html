@@ -1,0 +1,419 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>UAV-7LSP / Endpoint Evidence</title>
+
+    <style>
+        /* Base styles */
+
+        body {
+            margin: 0;
+            font: 15px system-ui;
+            background: #101827;
+            color: #e6edf7;
+        }
+
+        main {
+            max-width: 1100px;
+            margin: auto;
+            padding: 25px;
+        }
+
+        h1 {
+            margin-bottom: 0;
+        }
+
+        p,
+        small {
+            color: #aab9cc;
+        }
+
+        /* Layout */
+
+        .grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+            gap: 10px;
+        }
+
+        .tile,
+        article {
+            padding: 14px;
+            background: #172235;
+            border: 1px solid #334155;
+            border-radius: 10px;
+        }
+
+        article {
+            margin: 8px 0;
+        }
+
+        /* Status indicators */
+
+        .PASS {
+            color: #6ee7b7;
+        }
+
+        .REJECT {
+            color: #fda4af;
+        }
+
+        /* Form controls */
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        button,
+        select {
+            padding: 10px;
+            background: #24364e;
+            color: #ffffff;
+            border: 1px solid #48617c;
+            border-radius: 6px;
+        }
+
+        /* Event output */
+
+        pre {
+            font-size: 12px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+        }
+    </style>
+</head>
+
+<body>
+
+    <main>
+        <header>
+            <h1 id="role">UAV-7LSP</h1>
+
+            <p>
+                Endpoint evidence, connection history and security events.
+                Session secrets are not displayed.
+            </p>
+        </header>
+
+        <section aria-label="Connection controls">
+            <label for="sessions">
+                Connection / case
+                <select id="sessions"></select>
+            </label>
+
+            <button id="save" type="button">
+                Export all receiver evidence
+            </button>
+
+            <p id="summary"></p>
+        </section>
+
+        <section aria-label="Security layers">
+            <div class="grid" id="layers"></div>
+        </section>
+
+        <section aria-labelledby="events-heading">
+            <h2 id="events-heading">
+                Selected connection event stream
+            </h2>
+
+            <div id="events"></div>
+        </section>
+    </main>
+
+    <script>
+        const REFRESH_INTERVAL = 750;
+
+        const elements = {
+            role: document.getElementById('role'),
+            sessions: document.getElementById('sessions'),
+            save: document.getElementById('save'),
+            summary: document.getElementById('summary'),
+            layers: document.getElementById('layers'),
+            events: document.getElementById('events')
+        };
+
+        let latestEvidence;
+        let selectedConnection = 'latest';
+
+        // DOM utilities
+
+        function createElement(tagName, text, className) {
+            const element = document.createElement(tagName);
+
+            element.textContent = text;
+
+            if (className) {
+                element.className = className;
+            }
+
+            return element;
+        }
+
+        // Connection grouping
+
+        function groupEvents(events) {
+            const groups = [];
+            let currentGroup;
+
+            for (const event of events) {
+                if (event.status === 'CONNECT' || !currentGroup) {
+                    currentGroup = [];
+                    groups.push(currentGroup);
+                }
+
+                currentGroup.push(event);
+            }
+
+            return groups;
+        }
+
+        function getConnectionStatus(events) {
+            if (events.some(event => event.status === 'REJECT')) {
+                return 'REJECT';
+            }
+
+            if (events.some(event => event.status === 'COMPLETE')) {
+                return 'COMPLETE';
+            }
+
+            return 'OPEN';
+        }
+
+        function getConnectionSummary(events) {
+            const rejection = events.find(
+                event => event.status === 'REJECT'
+            );
+
+            if (rejection) {
+                return (
+                    `Rejected at layer ${rejection.layer} — ` +
+                    rejection.message
+                );
+            }
+
+            const completed = events.some(
+                event => event.status === 'COMPLETE'
+            );
+
+            if (completed) {
+                return 'Completed authenticated exchange';
+            }
+
+            return 'Waiting for evidence / connection closed without completion';
+        }
+
+        // Connection selector
+
+        function renderConnectionOptions(groups) {
+            elements.sessions.replaceChildren(
+                new Option('Follow latest connection', 'latest')
+            );
+
+            groups.forEach((events, index) => {
+                const caseEvent = events.find(
+                    event => event.status === 'CASE'
+                );
+
+                const connectionName =
+                    caseEvent?.message || `Connection ${index + 1}`;
+
+                const status = getConnectionStatus(events);
+
+                const option = new Option(
+                    `${connectionName} • ${status}`,
+                    String(index)
+                );
+
+                elements.sessions.add(option);
+            });
+
+            if (
+                selectedConnection !== 'latest' &&
+                !groups[Number(selectedConnection)]
+            ) {
+                selectedConnection = 'latest';
+            }
+
+            elements.sessions.value = selectedConnection;
+        }
+
+        function getSelectedConnection(groups) {
+            if (selectedConnection === 'latest') {
+                return groups.at(-1) || [];
+            }
+
+            return groups[Number(selectedConnection)];
+        }
+
+        // Security layer rendering
+
+        function renderLayers(layerNames, events) {
+            elements.layers.replaceChildren();
+
+            const recentEvents = [...events].reverse();
+
+            layerNames.forEach((name, index) => {
+                const layerNumber = index + 1;
+
+                const event = recentEvents.find(
+                    event => event.layer === layerNumber
+                );
+
+                const tile = createElement('div', '', 'tile');
+
+                tile.append(
+                    createElement('small', `LAYER ${layerNumber}`),
+
+                    createElement('h3', name),
+
+                    createElement(
+                        'strong',
+                        event?.status || 'NOT OBSERVED',
+                        event?.status
+                    ),
+
+                    createElement(
+                        'p',
+                        event?.message || 'No evidence in this connection'
+                    )
+                );
+
+                elements.layers.append(tile);
+            });
+        }
+
+        // Event stream rendering
+
+        function renderEvents(events) {
+            elements.events.replaceChildren();
+
+            const recentEvents = [...events].reverse();
+
+            for (const event of recentEvents) {
+                const article = createElement('article', '');
+
+                article.append(
+                    createElement(
+                        'small',
+                        `${event.time} / L${event.layer}`
+                    ),
+
+                    createElement(
+                        'div',
+                        `${event.status} — ${event.message}`,
+                        event.status
+                    )
+                );
+
+                if (event.packet) {
+                    const packet = JSON.stringify(
+                        event.packet,
+                        null,
+                        2
+                    );
+
+                    article.append(
+                        createElement('pre', packet)
+                    );
+                }
+
+                elements.events.append(article);
+            }
+        }
+
+        // Dashboard rendering
+
+        function render() {
+            if (!latestEvidence) {
+                return;
+            }
+
+            elements.role.textContent =
+                `UAV-7LSP / ${latestEvidence.role}`;
+
+            const groups = groupEvents(latestEvidence.events);
+
+            renderConnectionOptions(groups);
+
+            const connectionEvents = getSelectedConnection(groups);
+
+            elements.summary.textContent =
+                getConnectionSummary(connectionEvents);
+
+            renderLayers(
+                latestEvidence.names,
+                connectionEvents
+            );
+
+            renderEvents(connectionEvents);
+        }
+
+        // Evidence export
+
+        function exportEvidence() {
+            if (!latestEvidence) {
+                return;
+            }
+
+            const content = JSON.stringify(
+                latestEvidence,
+                null,
+                2
+            );
+
+            const file = new Blob(
+                [content],
+                { type: 'application/json' }
+            );
+
+            const downloadUrl = URL.createObjectURL(file);
+            const link = document.createElement('a');
+
+            link.href = downloadUrl;
+            link.download = `uav-${latestEvidence.role}-evidence.json`;
+
+            link.click();
+
+            URL.revokeObjectURL(downloadUrl);
+        }
+
+        // Event handlers
+
+        elements.sessions.addEventListener('change', event => {
+            selectedConnection = event.target.value;
+            render();
+        });
+
+        elements.save.addEventListener('click', exportEvidence);
+
+        // Evidence polling
+
+        async function refresh() {
+            try {
+                const response = await fetch('/events', {
+                    cache: 'no-store'
+                });
+
+                latestEvidence = await response.json();
+
+                render();
+            } catch {
+                // Retain the last available evidence.
+            }
+        }
+
+        refresh();
+
+        setInterval(refresh, REFRESH_INTERVAL);
+    </script>
+
+</body>
+
+</html>
